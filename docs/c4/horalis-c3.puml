@@ -1,0 +1,90 @@
+@startuml horalis-c3
+!include <C4/C4_Component.puml>
+
+LAYOUT_TOP_DOWN()
+
+title Diagrama C4 - Nível 3: Componentes - Aplicação Web e API (Laravel 10)
+
+Container(nginx, "Proxy Reverso / Servidor Web", "Nginx 1.27.5 Alpine", "Encaminha requisições web e /api/v1 via FastCGI.")
+ContainerDb(postgres, "Banco de Dados Relacional", "PostgreSQL 16.15 Alpine", "Schema único public multi-tenant (tenant_id).")
+ContainerDb(redis, "Broker de Filas, Cache e Sessões", "Redis 7.2.16 Alpine", "Sessões web, cache e rate limit (throttle:api).")
+ContainerDb(s3, "Object Storage de Anexos", "Amazon S3 / S3Mock 4.7.0 (dev)", "Bucket privado horalis-anexos.")
+System_Ext(sentry, "Sentry", "Rastreamento de exceções não tratadas.")
+
+Container_Boundary(app, "Aplicação Web e API (Laravel 10 / PHP 8.2)") {
+    Component(middlewares, "Middlewares de Segurança e Multi-tenancy", "auth, auth:sanctum, throttle:api, IdentificarTenant", "Valida sessão web ou Bearer Token Sanctum, limita API a 60 req/min e resolve o tenant do usuário/paciente no TenantContext.")
+
+    Component(login_ctrl, "LoginController", "Controller Web (Blade)", "Autentica equipe da clínica por sessão (GET/POST /login, POST /logout) com regeneração de sessão e CSRF.")
+    Component(agenda_agendamento_ctrl, "AgendaController & AgendamentoController", "Controllers Web (Blade)", "Exibe agenda diária por profissional, cria agendamentos validando disponibilidade e altera status.")
+    Component(paciente_ctrl, "PacienteController", "Controller Web (Blade)", "Lista pacientes por nome (ILIKE), exibe ficha/histórico, cadastra validando CPF e busca exata por cpf_hash.")
+    Component(anexo_ctrl, "AnexoController", "Controller Web", "Valida upload (<=10MB; pdf, jpg, jpeg, png, txt) e redireciona (302) para URL temporária pré-assinada no S3.")
+    Component(prof_espera_ctrl, "ProfissionalController & ListaEsperaController", "Controllers Web (Blade)", "Exibe grade semanal de profissionais e fila de lista de espera da clínica.")
+
+    Component(api_auth_ctrl, "Api\\V1\\AuthController", "Controller API REST", "Autentica paciente por slug da clínica, e-mail e senha, emitindo Bearer Token via Laravel Sanctum.")
+    Component(api_agendamento_ctrl, "Api\\V1\\HorarioController & AgendamentoController", "Controllers API REST + AgendamentoResource", "Consulta horários livres, lista agendamentos paginados, reserva/reagenda sob lockForUpdate e cancela consultas.")
+
+    Component(tenancy, "Módulo de Multi-tenancy", "App\\Tenancy (TenantContext, TenantScope, BelongsToTenant)", "Mantém tenant ativo na requisição, injeta filtro global WHERE tenant_id e preenche tenant_id na criação.")
+    Component(disponibilidade, "Serviço de Disponibilidade", "App\\Agenda\\Disponibilidade", "Calcula horários livres, valida sobreposição de horários, bloqueios de agenda e feriados (fixos/móveis).")
+    Component(armazenamento_anexos, "Serviço de Armazenamento de Anexos", "App\\Anexos\\ArmazenamentoAnexos", "Grava arquivos no disco s3 por tenant/agendamento e gera URL temporária pré-assinada válida por 10 minutos.")
+    Component(cripto_cpf, "Criptografia e Validação de CPF", "App\\Criptografia\\HashCpf & App\\Rules\\Cpf", "Valida dígitos do CPF e calcula blind index HMAC-SHA256 (cpf_hash) para busca sem expor CPF em claro.")
+    Component(eventos_listeners, "Eventos e Listeners de Agendamento", "AgendamentoStatusAlterado, RegistrarMudancaDeStatus, AvisarListaEspera", "Registra log de mudança de status e marca avisado_em na lista de espera ao cancelar um agendamento.")
+    Component(models, "Models Eloquent & Criptografia por Campo", "App\\Models (Tenant, User, Paciente, Profissional, Servico, Disponibilidade, Bloqueio, Agendamento, Anexo, ListaEspera)", "ORM multi-tenant com BelongsToTenant e cast encrypted em Paciente.cpf e Agendamento.notas_clinicas.")
+    Component(exception_handler, "Exception Handler", "App\\Exceptions\\Handler", "Captura exceções não tratadas e encaminha via Sentry\\Laravel\\Integration.")
+}
+
+note bottom of app
+  A mesma codebase Laravel também executa:
+  - rota pública inline GET /health em routes/web.php (retorna 200 {"status":"ok"})
+  - container scheduler: comando lembretes:enfileirar (a cada 10 min)
+  - container worker: job EnviarLembreteAgendamento + módulo App\Lembretes (FabricaDeCanais, CanalComFallback, WhatsAppCloud, SmsTwilio)
+  - CLI operacional no container app: relatorios:faltas e pacientes:criptografar
+end note
+
+Rel(nginx, middlewares, "Encaminha requisições web autenticadas, /logout e /api/v1", "FastCGI / TCP :9000")
+Rel(nginx, login_ctrl, "Encaminha GET/POST /login (público)", "FastCGI / TCP :9000")
+Rel(nginx, api_auth_ctrl, "Encaminha POST /api/v1/auth/token (sob throttle:api)", "FastCGI / TCP :9000")
+
+Rel(middlewares, redis, "Lê sessão web e verifica rate limit (throttle:api)", "TCP / Predis :6379")
+Rel(middlewares, tenancy, "Define o tenant ativo no TenantContext", "PHP")
+Rel(middlewares, login_ctrl, "Despacha POST /logout (sob auth)", "HTTP interno")
+Rel(middlewares, agenda_agendamento_ctrl, "Despacha rotas /agenda e /agendamentos", "HTTP interno")
+Rel(middlewares, paciente_ctrl, "Despacha rotas /pacientes", "HTTP interno")
+Rel(middlewares, anexo_ctrl, "Despacha rotas de anexos", "HTTP interno")
+Rel(middlewares, prof_espera_ctrl, "Despacha rotas /profissionais e /lista-espera", "HTTP interno")
+Rel(middlewares, api_agendamento_ctrl, "Despacha rotas /api/v1/horarios e /api/v1/agendamentos", "HTTP interno")
+
+Rel(login_ctrl, models, "Valida credenciais da equipe (User)", "Eloquent")
+Rel(login_ctrl, redis, "Cria, regenera e invalida sessão web", "TCP / Predis :6379")
+
+Rel(agenda_agendamento_ctrl, disponibilidade, "Verifica dias bloqueados e conflitos de agenda", "PHP")
+Rel(agenda_agendamento_ctrl, models, "Consulta e grava Agendamento, Profissional, Servico e Paciente", "Eloquent")
+
+Rel(paciente_ctrl, cripto_cpf, "Valida CPF e gera cpf_hash para unicidade e busca", "PHP")
+Rel(paciente_ctrl, models, "Lê/cria Paciente e carrega histórico de agendamentos", "Eloquent")
+
+Rel(anexo_ctrl, armazenamento_anexos, "Delega upload e geração de URL pré-assinada", "PHP")
+Rel(anexo_ctrl, models, "Consulta Agendamento e Anexo no escopo do tenant", "Eloquent")
+
+Rel(prof_espera_ctrl, models, "Consulta Profissional, Disponibilidade e ListaEspera", "Eloquent")
+
+Rel(api_auth_ctrl, tenancy, "Define TenantContext a partir do slug da clínica", "PHP")
+Rel(api_auth_ctrl, models, "Valida Paciente e emite token Bearer Sanctum", "Eloquent")
+
+Rel(api_agendamento_ctrl, disponibilidade, "Calcula horários livres e valida conflitos", "PHP")
+Rel(api_agendamento_ctrl, models, "Executa transação com lockForUpdate, reserva/reagenda/cancela Agendamento", "Eloquent")
+
+Rel(disponibilidade, models, "Consulta Disponibilidade, Bloqueio e Agendamento", "Eloquent")
+
+Rel(armazenamento_anexos, s3, "Envia objeto e assina URL temporária (10 min)", "HTTPS/HTTP S3 REST API")
+Rel(armazenamento_anexos, models, "Persiste metadados do Anexo", "Eloquent")
+
+Rel(models, tenancy, "Aplica TenantScope global e preenche tenant_id", "PHP Trait")
+Rel(models, cripto_cpf, "Gera cpf_hash no hook saving de Paciente", "PHP")
+Rel(models, eventos_listeners, "Dispara AgendamentoStatusAlterado em alterarStatus()", "Laravel Events")
+Rel(eventos_listeners, models, "Marca avisado_em nas entradas elegíveis de ListaEspera", "Eloquent")
+
+Rel(models, postgres, "Executa queries SQL multi-tenant e transações", "TCP / PDO pgsql :5432")
+Rel(exception_handler, sentry, "Reporta exceções não tratadas", "HTTPS/JSON")
+
+SHOW_LEGEND()
+@enduml
