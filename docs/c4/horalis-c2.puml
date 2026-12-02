@@ -1,0 +1,54 @@
+@startuml horalis-c2
+!include <C4/C4_Container.puml>
+
+LAYOUT_TOP_DOWN()
+
+title Diagrama C4 - Nível 2: Containers (Horalis)
+
+Person(equipe_clinica, "Equipe da Clínica", "Usuários admin, recepcao e profissional acessando o painel web.")
+Person(paciente, "Paciente", "Usa o App do Paciente e recebe lembretes via WhatsApp ou SMS.")
+Person(operador, "Operador da Plataforma", "Executa comandos CLI Artisan operacionais no container da aplicação.")
+
+System_Ext(app_paciente, "App do Paciente", "Aplicativo mobile externo consumidor da API REST /api/v1.")
+System_Ext(whatsapp, "Meta WhatsApp Cloud API", "Graph API v18.0 para envio primário de lembretes por template (com opt-in).")
+System_Ext(twilio, "Twilio Programmable SMS API", "API REST de SMS usada como canal de fallback para lembretes.")
+System_Ext(sentry, "Sentry", "Plataforma externa de rastreamento de exceções não tratadas.")
+
+System_Boundary(horalis, "Horalis") {
+    Container(nginx, "Proxy Reverso / Servidor Web", "Nginx 1.27.5 Alpine", "Serve ativos estáticos de /public, limita payload a 20MB e encaminha requisições PHP dinâmicas via FastCGI.")
+    Container(app, "Aplicação Web e API", "PHP 8.2.34-FPM / Laravel 10", "Serve o Painel Web (Blade), a API REST /api/v1 (Sanctum) e comandos CLI Artisan.")
+    Container(worker, "Worker de Filas", "PHP 8.2 / Laravel queue:work", "Processa jobs assíncronos das filas notificacoes e default (EnviarLembreteAgendamento, 3 tentativas, timeout 60s).")
+    Container(scheduler, "Agendador de Tarefas", "PHP 8.2 / Laravel schedule:work", "Executa lembretes:enfileirar a cada 10 minutos com withoutOverlapping para agendar lembretes das próximas 24h.")
+    ContainerDb(postgres, "Banco de Dados Relacional", "PostgreSQL 16.15 Alpine", "Schema único public multi-tenant (tenant_id), dados de clínicas, pacientes (CPF criptografado + cpf_hash), agendamentos (notas_clinicas criptografadas), anexos, tokens Sanctum e failed_jobs.")
+    ContainerDb(redis, "Broker de Filas, Cache e Sessões", "Redis 7.2.16 Alpine", "Armazena sessões web (TTL 120 min), cache/rate limit (throttle:api), locks do scheduler, deduplicação de lembretes e filas (notificacoes, default).")
+    ContainerDb(s3, "Object Storage de Anexos", "Amazon S3 / S3Mock 4.7.0 (dev)", "Bucket privado horalis-anexos para exames e documentos clínicos separados por tenant e agendamento.")
+}
+
+Rel(equipe_clinica, nginx, "Acessa o Painel Web, envia anexos e solicita download", "HTTPS/HTTP")
+Rel(equipe_clinica, s3, "Baixa anexo diretamente via URL temporária pré-assinada (10 min) após redirect 302", "HTTPS/HTTP")
+Rel(operador, app, "Executa comandos operacionais (relatorios:faltas, pacientes:criptografar)", "CLI / php artisan")
+Rel(paciente, app_paciente, "Consulta horários e gerencia agendamentos", "UI Mobile")
+Rel(app_paciente, nginx, "Consome endpoints /api/v1 com Bearer Token (Sanctum)", "HTTPS/JSON")
+
+Rel(nginx, app, "Encaminha requisições PHP dinâmicas", "FastCGI / TCP :9000")
+
+Rel(app, postgres, "Lê e grava dados multi-tenant (tenant_id) e tokens Sanctum", "TCP / PDO pgsql :5432")
+Rel(app, redis, "Gerencia sessões web, cache e contadores de rate limit", "TCP / Predis :6379")
+Rel(app, s3, "Faz upload de anexos e gera URLs temporárias pré-assinadas", "HTTPS/HTTP S3 REST API")
+Rel(app, sentry, "Reporta exceções não tratadas de requisições HTTP e CLI", "HTTPS/JSON")
+
+Rel(scheduler, postgres, "Consulta agendamentos ativos das próximas 24h sem lembrete enviado", "TCP / PDO pgsql :5432")
+Rel(scheduler, redis, "Adquire lock withoutOverlapping, deduplica (TTL 1h) e enfileira jobs em notificacoes", "TCP / Predis :6379")
+Rel(scheduler, sentry, "Reporta exceções não tratadas do agendador", "HTTPS/JSON")
+
+Rel(worker, redis, "Consome jobs das filas notificacoes e default", "TCP / Predis :6379")
+Rel(worker, postgres, "Carrega agendamento/paciente, marca lembrete_enviado_em e registra failed_jobs", "TCP / PDO pgsql :5432")
+Rel(worker, whatsapp, "Envia lembrete por template (canal primário com opt-in)", "HTTPS/JSON (Meta Graph API v18.0)")
+Rel(worker, twilio, "Envia lembrete por SMS em fallback", "HTTPS/Form-URL-Encoded (Twilio REST API)")
+Rel(worker, sentry, "Reporta exceções não tratadas ocorridas em jobs", "HTTPS/JSON")
+
+Rel(whatsapp, paciente, "Entrega lembrete de consulta", "WhatsApp")
+Rel(twilio, paciente, "Entrega lembrete de consulta em fallback", "SMS")
+
+SHOW_LEGEND()
+@enduml

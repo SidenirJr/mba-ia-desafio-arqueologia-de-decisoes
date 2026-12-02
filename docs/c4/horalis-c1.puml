@@ -1,0 +1,30 @@
+@startuml horalis-c1
+!include <C4/C4_Context.puml>
+
+LAYOUT_TOP_DOWN()
+
+title Diagrama C4 - Nível 1: Contexto do Sistema (Horalis)
+
+Person(equipe_clinica, "Equipe da Clínica", "Usuários com papéis admin, recepcao ou profissional que operam agenda, pacientes, lista de espera e anexos clínicos.")
+Person(paciente, "Paciente", "Pessoa atendida pela clínica que consulta horários, gerencia agendamentos pelo app e recebe lembretes.")
+Person(operador, "Operador da Plataforma", "Responsável por rotinas operacionais e relatórios via CLI Artisan (ex.: relatorios:faltas, pacientes:criptografar).")
+
+System(horalis, "Horalis", "Plataforma SaaS multi-tenant de agendamento para clínicas. Disponibiliza Painel Web (Blade), API REST /api/v1 para pacientes, armazenamento de anexos em Object Storage (S3) e envio assíncrono de lembretes.")
+
+System_Ext(app_paciente, "App do Paciente", "Aplicativo mobile externo utilizado por pacientes para autenticar-se, consultar horários livres, agendar, reagendar e cancelar consultas.")
+System_Ext(whatsapp, "Meta WhatsApp Cloud API", "API externa (Graph API v18.0) utilizada como canal primário para envio de lembretes por template para pacientes com opt-in.")
+System_Ext(twilio, "Twilio Programmable SMS API", "API externa de SMS utilizada como canal de fallback para envio de lembretes quando o WhatsApp não se aplica ou falha.")
+System_Ext(sentry, "Sentry", "Serviço externo de monitoramento e rastreamento de exceções não tratadas da aplicação e dos workers.")
+
+Rel(equipe_clinica, horalis, "Gerencia agenda, pacientes, lista de espera e anexos pelo navegador", "HTTPS/HTTP")
+Rel(operador, horalis, "Executa comandos operacionais e relatórios (relatorios:faltas, pacientes:criptografar)", "CLI / php artisan")
+Rel(paciente, app_paciente, "Consulta horários livres, agenda, reagenda e cancela consultas")
+Rel(app_paciente, horalis, "Consome a API REST /api/v1 autenticada com Bearer Token (Sanctum)", "HTTPS/JSON")
+Rel(horalis, whatsapp, "Envia lembretes de consulta por template (canal primário com opt-in)", "HTTPS/JSON")
+Rel(horalis, twilio, "Envia lembretes de consulta por SMS (canal de fallback)", "HTTPS/Form-URL-Encoded")
+Rel(whatsapp, paciente, "Entrega lembrete de consulta (com link de teleconsulta, se houver)", "WhatsApp")
+Rel(twilio, paciente, "Entrega lembrete de consulta em fallback", "SMS")
+Rel(horalis, sentry, "Reporta exceções não tratadas", "HTTPS/JSON")
+
+SHOW_LEGEND()
+@enduml
