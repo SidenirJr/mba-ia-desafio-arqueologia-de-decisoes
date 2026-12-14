@@ -15,7 +15,7 @@ Em `2021-02-17` e `2021-02-18`, o time discutiu no canal `#arquitetura` como aut
 ## Opções consideradas
 
 - **Laravel Sanctum com tokens opacos em banco (`personal_access_tokens`)** *(escolhida)*: Pacote oficial do Laravel que persiste um token pessoal por dispositivo na tabela `personal_access_tokens`. Permite revogação imediata simplesmente removendo o registro no banco e evita introduzir dependência de terceiros (`contexto/slack/arquitetura.md`, `2021-02-17`).
-- **JWT stateless com `tymon/jwt-auth`** *(descartada)*: Sugerida inicialmente por Beatriz Nogueira com base em experiência anterior. Rejeitada após Juliana Prado apontar a dificuldade de revogar tokens stateless quando um paciente perde o celular ou é bloqueado; Beatriz mencionou que seria preciso adotar blacklist em cache ou tokens curtos com refresh token, o que Rafael Lima avaliou como "reinventar sessão em cima de JWT", somado ao custo de manter uma biblioteca de terceiros.
+- **JWT stateless com `tymon/jwt-auth`** *(descartada)*: Sugerida inicialmente por Beatriz Nogueira com base em experiência anterior. Rejeitada após Juliana Prado apontar a dificuldade de revogar tokens stateless quando um paciente perde o celular ou é bloqueado; Beatriz mencionou que seria preciso adotar blacklist em cache ou tokens curtos com refresh token, o que Rafael Lima avaliou como "reinventa sessão em cima de jwt", somado ao custo de manter uma biblioteca de terceiros.
 
 ## Decisão
 

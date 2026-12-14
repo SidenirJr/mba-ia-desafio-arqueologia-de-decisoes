@@ -1,6 +1,6 @@
 # Arqueologia de Decisões — Horalis (2019–2025)
 
-Este repositório contém a reconstrução das decisões arquiteturais (ADRs) e o retrato da arquitetura atual (HLD e diagramas C4 níveis 1 a 3) da **Horalis**, um SaaS multi-tenant de agendamento para clínicas em PHP 8.2 / Laravel 10, reconstruídos exclusivamente a partir do código-fonte, do histórico completo do Git (163 commits, de abril de 2019 a novembro de 2025) e dos rastros preservados em `contexto/`, `docs/ARQUITETURA.md` e `docs/postmortems/`.
+Este repositório contém a reconstrução das decisões arquiteturais (ADRs) e o retrato da arquitetura atual (HLD e diagramas C4 níveis 1 a 3) da **Horalis**, um SaaS multi-tenant de agendamento para clínicas em PHP 8.2 / Laravel 10, reconstruídos exclusivamente a partir do código-fonte, do histórico completo do Git (161 commits, de abril de 2019 a novembro de 2025) e dos rastros preservados em `contexto/`, `docs/ARQUITETURA.md` e `docs/postmortems/`.
 
 > O enunciado original do desafio está disponível no repositório base: [devfullcycle/mba-ia-desafio-arqueologia-de-decisoes](https://github.com/devfullcycle/mba-ia-desafio-arqueologia-de-decisoes).
 
@@ -14,13 +14,14 @@ Todo o trabalho foi conduzido com **Antigravity CLI** (modelo Gemini em modo de 
 |---|---|
 | **Agente Coordenador (Antigravity CLI)** | Leitura do enunciado, definição da estratégia de investigação, cruzamento entre os relatórios dos subagents, resolução de conflitos entre fontes, aplicação da regra dos 3 Es (Estrutural, Evidente, Estável), definição do grafo fechado de relações entre ADRs e redação deste `README.md`. |
 | **Subagent 1 — Pesquisador de Rastros (`research`, read-only)** | Leitura integral dos 8 arquivos de rastros (`contexto/LEIA-ME.md`, atas, e-mail da DPO, exports de `#arquitetura` e `#geral`, `docs/ARQUITETURA.md` e postmortem de `2022-04-12`), extraindo fatos com datas, contradições e lacunas (`Needs Input`). |
-| **Subagent 2 — Arqueólogo do Git (`research`, read-only)** | Varredura completa dos 163 commits (`git log --reverse`, `git show`) para mapear marcos técnicos, hashes, caminhos de arquivos, mecanismos removidos até o `HEAD` e candidatos não arquiteturais. |
+| **Subagent 2 — Arqueólogo do Git (`research`, read-only)** | Varredura completa dos 161 commits (`git log --reverse`, `git show`) para mapear marcos técnicos, hashes, caminhos de arquivos, mecanismos removidos até o `HEAD` e candidatos não arquiteturais. |
 | **Subagent 3 — Auditor do Estado Atual (`research`, read-only)** | Inspeção direta do código no `HEAD` (`docker-compose.yml`, `docker/`, `composer.json`, `routes/`, `app/`, `config/`, `database/migrations/`, `resources/views/`, `tests/`) sem confiar em `docs/ARQUITETURA.md`. |
-| **Subagents 4, 5 e 6 — Escritores de ADRs e Índice (em paralelo)** | Redação das 15 ADRs em formato MADR em 3 lotes disjuntos (`ADR-001`–`005`, `ADR-006`–`010`, `ADR-011`–`015` + `docs/adrs/README.md`), validando cada hash com `git cat-file -e` e cada caminho com `git log main --oneline -- <caminho>`. |
+| **Subagents 4, 5 e 6 — Escritores de ADRs e Índice (em paralelo)** | Redação das 14 ADRs em formato MADR em 3 lotes disjuntos (`ADR-001`–`005`, `ADR-006`–`010`, `ADR-011`–`014` + `docs/adrs/README.md`), validando cada hash com `git cat-file -e` e cada caminho com `git log main --oneline -- <caminho>`. |
 | **Subagent 7 — Arquiteto do HLD (em paralelo)** | Redação do `docs/HLD.md` conferido diretamente no código do `HEAD`, cobrindo todas as 10 seções exigidas e linkando as ADRs vigentes. |
 | **Subagent 8 — Especialista C4 PlantUML (em paralelo)** | Criação de `docs/c4/horalis-c1.puml`, `horalis-c2.puml` e `horalis-c3.puml` com a biblioteca padrão `<C4/...>` do PlantUML e checagem de compilação. |
 | **Subagent 9 — Validador Independente** | Auditoria final automatizada e manual contra todos os critérios de aceite: contagem e ordenação de ADRs, integridade de todos os hashes e caminhos citados, coerência 1-para-1 entre metadados e grafo Mermaid, verificação de `Needs Input` e divergências, aderência do HLD e C4 ao `HEAD`, compilação com `plantuml.jar -checkonly` e `git diff` das restrições. |
 | **Ferramentas determinísticas locais (`git`, `java` + `plantuml.jar`)** | Prova objetiva de existência de commits/arquivos, verificação de imutabilidade fora dos diretórios permitidos e validação sintática dos arquivos `.puml`. |
+| **Claude Code (Sonnet 5.5) — rodada de revisão** | Aplicou o feedback da revisão (remoção da ADR-014 de Scout/Meilisearch, que era um experimento revertido e não decisão, migrada para os candidatos descartados; renumeração da ADR-015 para ADR-014 para manter a numeração sem buracos) e conduziu uma checagem independente dos critérios de aceite, que apontou e corrigiu uma citação do Slack inexata neste README. |
 
 ---
 
@@ -30,15 +31,15 @@ O fluxo foi dividido em cinco fases sequenciais com paralelismo dentro das fases
 
 1. **Investigação paralela das três fontes de verdade (sem misturar contextos):**
    - **Rastros:** leitura a partir de `contexto/LEIA-ME.md` para mapear o que foi preservado, o que se perdeu e onde as fontes discordam.
-   - **Histórico Git:** levantamento cronológico completo dos 163 commits (`c5c258b` em `2019-04-01` até `989d7cc` em `2025-11-18` e `683762f` do enunciado), verificando `git show` nos commits estruturais e nos reverts.
+   - **Histórico Git:** levantamento cronológico completo dos 161 commits (`c5c258b` em `2019-04-01` até `989d7cc` em `2025-11-18`; `c6caa5f` e `683762f` são de contexto e enunciado, fora da contagem), verificando `git show` nos commits estruturais e nos reverts.
    - **Código no `HEAD`:** auditoria independente dos 7 contêineres do `docker-compose.yml`, das 13 tabelas resultantes das 26 migrations, das rotas Web e API `/api/v1`, dos módulos de domínio, segurança, observabilidade e riscos reais.
 2. **Consolidação do catálogo de decisões e filtragem pela regra dos 3 Es:**
    - Cruzamento dos três relatórios para separar decisões arquiteturais genuínas (estruturais, evidentes e estáveis) de manutenção rotineira, bugfixes e refatorações locais.
    - Garantia de **uma única decisão por ADR** (separando, por exemplo, API REST `/api/v1` da escolha do Sanctum, e migração para AWS de anexos em S3 e sessões em Redis).
-   - Fechamento de um grafo único de 13 relações entre as 15 ADRs, garantindo simetria bidirecional nos pares `supersedes`/`superseded by`, `amends`/`amended by` e `relates to`.
+   - Fechamento de um grafo único de 12 relações entre as 14 ADRs, garantindo simetria bidirecional nos pares `supersedes`/`superseded by`, `amends`/`amended by` e `relates to`.
    - Identificação explícita de cada lacuna (`Needs Input`) e da divergência de motivação na unificação de schemas.
 3. **Produção paralela em arquivos disjuntos:**
-   - 5 subagents escreveram simultaneamente: ADRs 001–005, ADRs 006–010, ADRs 011–015 + `docs/adrs/README.md`, `docs/HLD.md` e os 3 diagramas PlantUML em `docs/c4/`.
+   - 5 subagents escreveram simultaneamente: ADRs 001–005, ADRs 006–010, ADRs 011–014 + `docs/adrs/README.md`, `docs/HLD.md` e os 3 diagramas PlantUML em `docs/c4/`.
 4. **Compilação dos diagramas e documentação do processo:**
    - Execução de `java -jar plantuml.jar -checkonly "docs/c4/*.puml"` confirmando código de saída `0`.
    - Substituição do `README.md` raiz por este relato do processo e guia de navegação.
@@ -124,7 +125,7 @@ Durante o processo, a conferência cruzada contra o código e o histórico do Gi
 - **Correção feita:** Em vez de descrever `TrustProxies = '*'` como ativo hoje no `docs/HLD.md`, documentamos a regressão real na seção de **Segurança** e no catálogo de **Riscos** do HLD, preservando na `ADR-008` o fato histórico original de `69b2887`.
 
 ### Erro 2 — Tratar MinIO como o container S3 local atual com base nos rastros do Slack
-- **O que a IA afirmou:** A leitura dos rastros (`contexto/slack/arquitetura.md`, `2021-08-12`, onde Thiago Fonseca afirma *"coloquei MinIO no docker-compose pra rodar local"*) levou o resumo inicial de rastros a apontar **MinIO** como o serviço S3 local em desenvolvimento.
+- **O que a IA afirmou:** A leitura dos rastros (`contexto/slack/arquitetura.md`, `2021-08-10 11:12`, onde Thiago Fonseca afirma *"e eu o disco s3 (minio no compose de dev) e um comando pra copiar o que já tá em storage/app/anexos"*) levou o resumo inicial de rastros a apontar **MinIO** como o serviço S3 local em desenvolvimento.
 - **Evidência que denunciou o erro:** A inspeção direta do `docker-compose.yml` no `HEAD` e do commit `23ac85a` (`2025-07-08`, `chore(infra): bucket criado na subida do s3 local`) provou que os serviços `minio/minio` e `minio/mc` (`s3-bucket`) foram removidos e substituídos por **`adobe/s3mock:4.7.0`** na porta `9090`.
 - **Correção feita:** Tanto `docs/HLD.md` quanto `docs/c4/horalis-c2.puml` retratam fielmente `adobe/s3mock:4.7.0` (em dev) / Amazon S3 (em produção), eliminando qualquer menção ao MinIO como container vigente e mantendo a referência histórica correta apenas na evolução documentada da `ADR-009`.
 
@@ -164,8 +165,7 @@ Durante o processo, a conferência cruzada contra o código e o histórico do Gi
     │   ├── ADR-011-criptografia-de-campos-sensiveis-e-hash-cpf.md
     │   ├── ADR-012-multitenancy-schema-unico-com-tenant-id.md
     │   ├── ADR-013-eventos-de-dominio-para-mudanca-de-status.md
-    │   ├── ADR-014-rejeicao-busca-pacientes-scout-meilisearch.md
-    │   └── ADR-015-whatsapp-cloud-api-com-fallback-para-sms.md
+    │   └── ADR-014-whatsapp-cloud-api-com-fallback-para-sms.md
     └── c4/
         ├── horalis-c1.puml            # C4 Nível 1 — Contexto do Sistema (HEAD)
         ├── horalis-c2.puml            # C4 Nível 2 — Containers e protocolos (HEAD)
@@ -176,5 +176,5 @@ Durante o processo, a conferência cruzada contra o código e o histórico do Gi
 
 1. **[`docs/HLD.md`](docs/HLD.md)** — Comece pelo retrato consolidado de como a Horalis opera hoje (objetivo técnico, contêineres, fluxos, modelo de dados, interfaces públicas, segurança, observabilidade e riscos abertos no código).
 2. **Diagramas C4 ([`horalis-c1.puml`](docs/c4/horalis-c1.puml) → [`horalis-c2.puml`](docs/c4/horalis-c2.puml) → [`horalis-c3.puml`](docs/c4/horalis-c3.puml))** — Complemente a visão do HLD descendo do contexto externo aos 7 contêineres e aos componentes internos da aplicação Laravel.
-3. **[`docs/adrs/README.md`](docs/adrs/README.md)** — Veja a linha do tempo de 2019 a 2023, o grafo de relações entre as 15 decisões e o julgamento dos 8 candidatos descartados pela regra dos 3 Es.
-4. **ADRs individuais (`docs/adrs/ADR-001` a `ADR-015`)** — Aprofunde-se no contexto, alternativas, evidências (commits, arquivos e rastros), marcações de `Needs Input` e na divergência registrada na [`ADR-012`](docs/adrs/ADR-012-multitenancy-schema-unico-com-tenant-id.md).
+3. **[`docs/adrs/README.md`](docs/adrs/README.md)** — Veja a linha do tempo de 2019 a 2023, o grafo de relações entre as 14 decisões e o julgamento dos 9 candidatos descartados pela regra dos 3 Es.
+4. **ADRs individuais (`docs/adrs/ADR-001` a `ADR-014`)** — Aprofunde-se no contexto, alternativas, evidências (commits, arquivos e rastros), marcações de `Needs Input` e na divergência registrada na [`ADR-012`](docs/adrs/ADR-012-multitenancy-schema-unico-com-tenant-id.md).

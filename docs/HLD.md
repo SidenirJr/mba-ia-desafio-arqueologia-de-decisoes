@@ -1,6 +1,6 @@
 # HLD — Arquitetura Atual do Horalis
 
-> **Escopo:** Este documento de *High-Level Design* (HLD) retrata fielmente a arquitetura do sistema **Horalis** no estado atual (`HEAD`) do repositório. Para o histórico cronológico das decisões que levaram a este desenho — incluindo abordagens substituídas ou rejeitadas — consulte o índice de ADRs em [adrs/README.md](adrs/README.md).
+> **Escopo:** Este documento de *High-Level Design* (HLD) retrata fielmente a arquitetura do sistema **Horalis** no estado atual (`HEAD`) do repositório. Para o histórico cronológico das decisões que levaram a este desenho — incluindo abordagens substituídas — consulte o índice de ADRs em [adrs/README.md](adrs/README.md).
 >
 > **Diagramas C4 complementares:**
 > - Contexto do Sistema (C1): [c4/horalis-c1.puml](c4/horalis-c1.puml)
@@ -15,7 +15,7 @@ O **Horalis** é uma plataforma SaaS multi-tenant para gestão de agendamentos c
 
 - **Equipes das clínicas** (administradores, recepção e profissionais de saúde), via painel web renderizado no servidor em Blade ([ADR-001](adrs/ADR-001-monolito-laravel-com-blade.md)), para operar agenda diária, cadastro e busca de pacientes, prontuário resumido (notas clínicas e anexos), grade de profissionais e lista de espera.
 - **Pacientes**, via aplicativo móvel consumidor de uma API REST JSON versionada (`/api/v1`) servida pelo próprio monólito ([ADR-006](adrs/ADR-006-api-rest-versionada-no-monolito.md)), autenticada com tokens Bearer via Laravel Sanctum ([ADR-007](adrs/ADR-007-autenticacao-api-com-laravel-sanctum.md)), permitindo consultar horários livres, agendar, reagendar e cancelar consultas.
-- **Comunicação assíncrona com pacientes**, disparando lembretes de consultas próximas (janela padrão de 24 horas) por WhatsApp Cloud API (Meta) com fallback automático para SMS via Twilio ([ADR-004](adrs/ADR-004-fila-assincrona-redis-para-lembretes.md), [ADR-005](adrs/ADR-005-abstracao-canal-lembrete-e-sms-twilio.md), [ADR-015](adrs/ADR-015-whatsapp-cloud-api-com-fallback-para-sms.md)).
+- **Comunicação assíncrona com pacientes**, disparando lembretes de consultas próximas (janela padrão de 24 horas) por WhatsApp Cloud API (Meta) com fallback automático para SMS via Twilio ([ADR-004](adrs/ADR-004-fila-assincrona-redis-para-lembretes.md), [ADR-005](adrs/ADR-005-abstracao-canal-lembrete-e-sms-twilio.md), [ADR-014](adrs/ADR-014-whatsapp-cloud-api-com-fallback-para-sms.md)).
 
 Do ponto de vista de engenharia, o sistema adota uma arquitetura **monolítica modular stateless** em **PHP 8.2 / Laravel 10**, preparada para execução em contêineres na AWS atrás de um balanceador de carga ([ADR-008](adrs/ADR-008-migracao-vps-para-aws-stateless.md)), com estado externalizado em PostgreSQL ([ADR-002](adrs/ADR-002-postgresql-como-banco-de-dados-principal.md)), Redis ([ADR-010](adrs/ADR-010-sessoes-e-cache-no-redis.md)) e Amazon S3 ([ADR-009](adrs/ADR-009-anexos-no-s3-com-urls-pre-assinadas.md)), isolamento multi-tenant lógico em schema único `public` com coluna `tenant_id` ([ADR-012](adrs/ADR-012-multitenancy-schema-unico-com-tenant-id.md)) e proteção de dados sensíveis LGPD via criptografia por campo e *blind index* ([ADR-011](adrs/ADR-011-criptografia-de-campos-sensiveis-e-hash-cpf.md)).
 
@@ -90,7 +90,7 @@ flowchart TB
 | Banco Relacional | PostgreSQL `16.15-alpine` (`pdo_pgsql`) | [ADR-002](adrs/ADR-002-postgresql-como-banco-de-dados-principal.md), [ADR-012](adrs/ADR-012-multitenancy-schema-unico-com-tenant-id.md) |
 | Fila, Sessão e Cache | Redis `7.2.16-alpine` via cliente `predis/predis ^2.2` | [ADR-004](adrs/ADR-004-fila-assincrona-redis-para-lembretes.md), [ADR-010](adrs/ADR-010-sessoes-e-cache-no-redis.md) |
 | Armazenamento de Objetos | Amazon S3 (`league/flysystem-aws-s3-v3 ^3.0`); `adobe/s3mock:4.7.0` em dev | [ADR-009](adrs/ADR-009-anexos-no-s3-com-urls-pre-assinadas.md) |
-| Cliente HTTP Externo | `guzzlehttp/guzzle ^7.2` (via `Illuminate\Support\Facades\Http`) | [ADR-005](adrs/ADR-005-abstracao-canal-lembrete-e-sms-twilio.md), [ADR-015](adrs/ADR-015-whatsapp-cloud-api-com-fallback-para-sms.md) |
+| Cliente HTTP Externo | `guzzlehttp/guzzle ^7.2` (via `Illuminate\Support\Facades\Http`) | [ADR-005](adrs/ADR-005-abstracao-canal-lembrete-e-sms-twilio.md), [ADR-014](adrs/ADR-014-whatsapp-cloud-api-com-fallback-para-sms.md) |
 | Monitoramento de Erros | `sentry/sentry-laravel ^4.1` | `config/sentry.php`, `app/Exceptions/Handler.php` |
 | Qualidade & Testes (dev) | PHPUnit `^10.1`, Mockery `^1.4.4`, Laravel Pint `^1.0` | `composer.json` |
 
@@ -119,7 +119,7 @@ Todos os 7 serviços definidos no `docker-compose.yml` compõem a topologia exec
   - `AgendaController`: visualização da agenda diária filtrável por data e profissional, com contagem resumida por status.
   - `AgendamentoController`: formulário de criação, criação de agendamentos com validação de bloqueio/conflito e atualização de status (`PATCH`).
   - `AnexoController`: upload de exames/documentos para o S3 e redirecionamento para download via URL pré-assinada.
-  - `PacienteController`: listagem paginada (20/página) com filtro por nome (`ILIKE`), busca exata por CPF via `cpf_hash`, ficha do paciente com histórico e cadastro de novos pacientes. A busca permanece diretamente no PostgreSQL após rejeição de motor externo ([ADR-014 — *Rejected*](adrs/ADR-014-rejeicao-busca-pacientes-scout-meilisearch.md)).
+  - `PacienteController`: listagem paginada (20/página) com filtro por nome (`ILIKE`), busca exata por CPF via `cpf_hash`, ficha do paciente com histórico e cadastro de novos pacientes. A busca permanece diretamente no PostgreSQL.
   - `ProfissionalController` e `ListaEsperaController`: listagens somente leitura dos profissionais (com disponibilidades) e da fila de espera.
 - **Camada HTTP — API REST v1 (`app/Http/Controllers/Api/V1/` + `app/Http/Resources/`):**
   - `AuthController`: emissão de token pessoal Sanctum para pacientes autenticados por `clinica` (slug), `email` e `senha` ([ADR-007](adrs/ADR-007-autenticacao-api-com-laravel-sanctum.md)).
@@ -141,7 +141,7 @@ Todos os 7 serviços definidos no `docker-compose.yml` compõem a topologia exec
   - `RegistrarMudancaDeStatus`: grava trilha em log (`Log::info`) com `agendamento_id`, `tenant_id`, `de`, `para` e `usuario_id`.
   - `AvisarListaEspera`: quando o novo status é `cancelado`, localiza entradas pendentes (`avisado_em IS NULL`) em `lista_espera` para o mesmo `tenant_id`, mesma `data_desejada` e profissional correspondente (ou sem preferência), marca `avisado_em = now()` e registra `Log::info`.
 - **Motor de Lembretes (`app/Lembretes/` + `app/Jobs/EnviarLembreteAgendamento.php`):**
-  - Interface `CanalLembrete`, composta por `FabricaDeCanais` em `CanalComFallback` segundo `config/lembretes.php` (`['whatsapp', 'sms']`) ([ADR-005](adrs/ADR-005-abstracao-canal-lembrete-e-sms-twilio.md), [ADR-015](adrs/ADR-015-whatsapp-cloud-api-com-fallback-para-sms.md)).
+  - Interface `CanalLembrete`, composta por `FabricaDeCanais` em `CanalComFallback` segundo `config/lembretes.php` (`['whatsapp', 'sms']`) ([ADR-005](adrs/ADR-005-abstracao-canal-lembrete-e-sms-twilio.md), [ADR-014](adrs/ADR-014-whatsapp-cloud-api-com-fallback-para-sms.md)).
   - Implementações concretas: `WhatsAppCloud` (Meta Graph API `v18.0`, exige `aceita_whatsapp = true` e `telefone`), `SmsTwilio` (Twilio REST API, exige `telefone`) e o decorator `LogCanal` (ativo quando `driver = log` em dev/testes). `Telefone::e164()` normaliza números para E.164 (DDI padrão `55`, DDD padrão `11`).
 - **Comandos Artisan (`app/Console/Commands/`):**
   - `lembretes:enfileirar` (`EnfileirarLembretes`): agendado a cada 10 minutos; varre todos os tenants respeitando o timezone de cada clínica (`$tenant->agora()`), enfileira `EnviarLembreteAgendamento` com deduplicação via `Cache::add("lembretes:enfileirado:{$id}", true, now()->addHour())`.
