@@ -17,7 +17,7 @@ Este diretório reúne as **Architecture Decision Records (ADRs)** reconstruída
 | ADR-002 | [PostgreSQL como banco de dados principal](ADR-002-postgresql-como-banco-de-dados-principal.md) | `Accepted` | 2019-04-01 | `Relates to` [ADR-003](ADR-003-multitenancy-schema-por-clinica.md) |
 | ADR-003 | [Multi-tenancy com schema por clínica](ADR-003-multitenancy-schema-por-clinica.md) | `Superseded` | 2019-04-02 | `Relates to` [ADR-002](ADR-002-postgresql-como-banco-de-dados-principal.md); `Superseded by` [ADR-012](ADR-012-multitenancy-schema-unico-com-tenant-id.md) |
 | ADR-004 | [Fila assíncrona com Redis para lembretes](ADR-004-fila-assincrona-redis-para-lembretes.md) | `Accepted` | 2020-02-12 | — |
-| ADR-005 | [Abstração `CanalLembrete` e envio de SMS via Twilio](ADR-005-abstracao-canal-lembrete-e-sms-twilio.md) | `Accepted` | 2020-03-10 | `Depends on` [ADR-004](ADR-004-fila-assincrona-redis-para-lembretes.md); `Amended by` [ADR-015](ADR-015-whatsapp-cloud-api-com-fallback-para-sms.md) |
+| ADR-005 | [Abstração `CanalLembrete` e envio de SMS via Twilio](ADR-005-abstracao-canal-lembrete-e-sms-twilio.md) | `Accepted` | 2020-03-10 | `Depends on` [ADR-004](ADR-004-fila-assincrona-redis-para-lembretes.md); `Amended by` [ADR-014](ADR-014-whatsapp-cloud-api-com-fallback-para-sms.md) |
 | ADR-006 | [API REST versionada no monólito (`/api/v1`)](ADR-006-api-rest-versionada-no-monolito.md) | `Accepted` | 2021-02-17 | `Relates to` [ADR-001](ADR-001-monolito-laravel-com-blade.md) |
 | ADR-007 | [Autenticação da API com Laravel Sanctum](ADR-007-autenticacao-api-com-laravel-sanctum.md) | `Accepted` | 2021-02-18 | `Depends on` [ADR-006](ADR-006-api-rest-versionada-no-monolito.md); `Relates to` [ADR-012](ADR-012-multitenancy-schema-unico-com-tenant-id.md) |
 | ADR-008 | [Migração da VPS única para infraestrutura gerenciada na AWS](ADR-008-migracao-vps-para-aws-stateless.md) | `Accepted` | 2021-06-07 | — |
@@ -26,7 +26,7 @@ Este diretório reúne as **Architecture Decision Records (ADRs)** reconstruída
 | ADR-011 | [Criptografia em nível de campo para CPF e notas clínicas com `cpf_hash`](ADR-011-criptografia-de-campos-sensiveis-e-hash-cpf.md) | `Accepted` | 2022-05-04 | — |
 | ADR-012 | [Multi-tenancy em schema único com `tenant_id`](ADR-012-multitenancy-schema-unico-com-tenant-id.md) | `Accepted` | 2022-05-20 | `Supersedes` [ADR-003](ADR-003-multitenancy-schema-por-clinica.md); `Depends on` [ADR-011](ADR-011-criptografia-de-campos-sensiveis-e-hash-cpf.md); `Relates to` [ADR-007](ADR-007-autenticacao-api-com-laravel-sanctum.md) |
 | ADR-013 | [Eventos de domínio internos para mudança de status de agendamento](ADR-013-eventos-de-dominio-para-mudanca-de-status.md) | `Accepted` | 2022-10-04 | `Relates to` [ADR-001](ADR-001-monolito-laravel-com-blade.md) |
-| ADR-015 | [WhatsApp Cloud API como canal principal com fallback para SMS](ADR-015-whatsapp-cloud-api-com-fallback-para-sms.md) | `Accepted` | 2023-09-12 | `Amends` [ADR-005](ADR-005-abstracao-canal-lembrete-e-sms-twilio.md) |
+| ADR-014 | [WhatsApp Cloud API como canal principal com fallback para SMS](ADR-014-whatsapp-cloud-api-com-fallback-para-sms.md) | `Accepted` | 2023-09-12 | `Amends` [ADR-005](ADR-005-abstracao-canal-lembrete-e-sms-twilio.md) |
 
 ## Grafo de relações
 
@@ -45,7 +45,7 @@ flowchart LR
     ADR011["ADR-011: Criptografia de campos e cpf_hash"]
     ADR012["ADR-012: Schema único com tenant_id"]
     ADR013["ADR-013: Eventos de domínio de status"]
-    ADR015["ADR-015: WhatsApp Cloud API + fallback SMS"]
+    ADR014["ADR-014: WhatsApp Cloud API + fallback SMS"]
 
     ADR006 -->|relates to| ADR001
     ADR013 -->|relates to| ADR001
@@ -53,7 +53,7 @@ flowchart LR
     ADR012 -->|supersedes| ADR003
     ADR005 -->|depends on| ADR004
     ADR010 -->|depends on| ADR004
-    ADR015 -->|amends| ADR005
+    ADR014 -->|amends| ADR005
     ADR007 -->|depends on| ADR006
     ADR009 -->|depends on| ADR008
     ADR010 -->|depends on| ADR008

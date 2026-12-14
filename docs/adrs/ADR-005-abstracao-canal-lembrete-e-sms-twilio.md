@@ -4,7 +4,7 @@
 - **Data:** 2020-03-10
 - **Decisores:** Rafael Lima (CTO), Helena Duarte (CEO), Juliana Prado (desenvolvedora), Marcos Teixeira (desenvolvedor)
 - **Depends on:** [ADR-004](ADR-004-fila-assincrona-redis-para-lembretes.md)
-- **Amended by:** [ADR-015](ADR-015-whatsapp-cloud-api-com-fallback-para-sms.md)
+- **Amended by:** [ADR-014](ADR-014-whatsapp-cloud-api-com-fallback-para-sms.md)
 
 ## Contexto
 
@@ -42,7 +42,7 @@ Desacoplar o envio de lembretes do provedor concreto criando a interface `CanalL
 
 A seleção do canal foi definida globalmente via `config/lembretes.php` e variáveis de ambiente (`.env.example`), com `LEMBRETES_CANAL=sms` como padrão (`ecca671`). Complementarmente, foram adicionados o decorador `LogCanal` (`8e6ba6a`) para evitar envios reais em desenvolvimento e o normalizador `Telefone::e164` (`13eb367`) para formatar números brasileiros (incluindo casos sem DDD) antes do envio ao Twilio.
 
-Em setembro de 2023, esta decisão foi emendada pela [ADR-015](ADR-015-whatsapp-cloud-api-com-fallback-para-sms.md), que introduziu o WhatsApp Cloud API como canal principal sobre a mesma interface `CanalLembrete`, mantendo o SMS via Twilio como fallback.
+Em setembro de 2023, esta decisão foi emendada pela [ADR-014](ADR-014-whatsapp-cloud-api-com-fallback-para-sms.md), que introduziu o WhatsApp Cloud API como canal principal sobre a mesma interface `CanalLembrete`, mantendo o SMS via Twilio como fallback.
 
 ## Consequências
 
