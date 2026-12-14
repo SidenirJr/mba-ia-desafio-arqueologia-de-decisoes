@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Data:** 2019-04-01
 - **Decisores:** Rafael Lima (CTO) — **Needs Input** para confirmar se houve deliberação prévia com Juliana Prado ou Helena Duarte antes da reunião de kickoff de 2019-04-02.
-- **Relates to:** [ADR-003](ADR-003-multitenancy-schema-por-clinica.md), [ADR-014](ADR-014-rejeicao-busca-pacientes-scout-meilisearch.md)
+- **Relates to:** [ADR-003](ADR-003-multitenancy-schema-por-clinica.md)
 
 ## Contexto
 
@@ -31,7 +31,7 @@ Ao longo do histórico do projeto, o PostgreSQL permaneceu como banco de dados p
 ### Positivas
 
 - Viabilizou o modelo inicial de multi-tenancy por schemas separados (`clinica_<slug>` com troca de `search_path`, registrado na [ADR-003](ADR-003-multitenancy-schema-por-clinica.md)).
-- Permaneceu como único motor de consulta e busca de pacientes após o descarte do experimento com Laravel Scout e Meilisearch em junho de 2023 ([ADR-014](ADR-014-rejeicao-busca-pacientes-scout-meilisearch.md)), evitando a manutenção de um serviço adicional de busca.
+- Permaneceu como único motor de consulta e busca de pacientes após o descarte do experimento com Laravel Scout e Meilisearch em junho de 2023 (ver [candidatos descartados](README.md#candidatos-avaliados-que-não-viraram-adr)), evitando a manutenção de um serviço adicional de busca.
 - Suportou a evolução do ambiente da VPS inicial para RDS gerenciado na AWS e atualizações até a versão 16 (`c83bd4a`) sem troca de tecnologia de banco de dados.
 
 ### Negativas

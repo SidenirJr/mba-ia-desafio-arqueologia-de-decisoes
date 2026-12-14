@@ -1,6 +1,6 @@
 # HLD — Arquitetura Atual do Horalis
 
-> **Escopo:** Este documento de *High-Level Design* (HLD) retrata fielmente a arquitetura do sistema **Horalis** no estado atual (`HEAD`) do repositório. Para o histórico cronológico das decisões que levaram a este desenho — incluindo abordagens substituídas ou rejeitadas — consulte o índice de ADRs em [adrs/README.md](adrs/README.md).
+> **Escopo:** Este documento de *High-Level Design* (HLD) retrata fielmente a arquitetura do sistema **Horalis** no estado atual (`HEAD`) do repositório. Para o histórico cronológico das decisões que levaram a este desenho — incluindo abordagens substituídas — consulte o índice de ADRs em [adrs/README.md](adrs/README.md).
 >
 > **Diagramas C4 complementares:**
 > - Contexto do Sistema (C1): [c4/horalis-c1.puml](c4/horalis-c1.puml)
@@ -119,7 +119,7 @@ Todos os 7 serviços definidos no `docker-compose.yml` compõem a topologia exec
   - `AgendaController`: visualização da agenda diária filtrável por data e profissional, com contagem resumida por status.
   - `AgendamentoController`: formulário de criação, criação de agendamentos com validação de bloqueio/conflito e atualização de status (`PATCH`).
   - `AnexoController`: upload de exames/documentos para o S3 e redirecionamento para download via URL pré-assinada.
-  - `PacienteController`: listagem paginada (20/página) com filtro por nome (`ILIKE`), busca exata por CPF via `cpf_hash`, ficha do paciente com histórico e cadastro de novos pacientes. A busca permanece diretamente no PostgreSQL após rejeição de motor externo ([ADR-014 — *Rejected*](adrs/ADR-014-rejeicao-busca-pacientes-scout-meilisearch.md)).
+  - `PacienteController`: listagem paginada (20/página) com filtro por nome (`ILIKE`), busca exata por CPF via `cpf_hash`, ficha do paciente com histórico e cadastro de novos pacientes. A busca permanece diretamente no PostgreSQL.
   - `ProfissionalController` e `ListaEsperaController`: listagens somente leitura dos profissionais (com disponibilidades) e da fila de espera.
 - **Camada HTTP — API REST v1 (`app/Http/Controllers/Api/V1/` + `app/Http/Resources/`):**
   - `AuthController`: emissão de token pessoal Sanctum para pacientes autenticados por `clinica` (slug), `email` e `senha` ([ADR-007](adrs/ADR-007-autenticacao-api-com-laravel-sanctum.md)).
